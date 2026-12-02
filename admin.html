@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10172a">
+  <title>Admin — Modération</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .admin-head { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-bottom:22px; }
+    .stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:22px 0; }
+    .stat { padding:17px; border:1px solid #344463; border-radius:13px; background:#0e1629; }
+    .stat strong { display:block; font-size:1.8rem; margin-top:5px; }
+    .filters { display:flex; gap:10px; flex-wrap:wrap; margin:18px 0; }
+    .filters input { flex:1; min-width:180px; }
+    .application { margin-top:14px; }
+    .status.pending { background:#514323; color:#ffe5a0; }
+    .status.accepted { background:#1e493b; color:#a9f2d2; }
+    .status.refused { background:#522b39; color:#ffc0cc; }
+    .actions button { padding:10px 13px; }
+    .actions .accept { background:#27835e; color:white; }
+    .actions .refuse { background:#a44358; color:white; }
+    .actions .delete { background:#344463; color:white; }
+    .subtle { color:#9eaccb; font-size:.9rem; }
+    @media(max-width:500px) { .stats { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <main class="panel wide">
+    <section id="login-section">
+      <p class="eyebrow">ESPACE PRIVÉ · ADMINISTRATION</p>
+      <h1>Gestion des candidatures</h1>
+      <p class="intro">Connecte-toi pour consulter, accepter ou refuser les demandes de modération.</p>
+      <form id="login-form">
+        <label>Mot de passe administrateur
+          <input name="password" type="password" required autocomplete="current-password" placeholder="Mot de passe">
+        </label>
+        <button type="submit">Se connecter</button>
+        <p id="login-feedback" class="feedback" role="status"></p>
+      </form>
+    </section>
+
+    <section id="dashboard" hidden>
+      <div class="admin-head">
+        <div>
+          <p class="eyebrow">TABLEAU DE BORD</p>
+          <h1>Demandes reçues</h1>
+          <p class="subtle">Gestion indépendante : aucune connexion à Discord.</p>
+        </div>
+        <button id="logout" class="secondary">Déconnexion</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="subtle">Total</span><strong id="total">0</strong></div>
+        <div class="stat"><span class="subtle">En attente</span><strong id="pending">0</strong></div>
+        <div class="stat"><span class="subtle">Acceptées</span><strong id="accepted">0</strong></div>
+      </div>
+      <div class="filters">
+        <input id="search" type="search" placeholder="Rechercher un pseudo…">
+        <select id="filter" aria-label="Filtrer par statut">
+          <option value="Toutes">Toutes les demandes</option>
+          <option value="En attente">En attente</option>
+          <option value="Acceptée">Acceptées</option>
+          <option value="Refusée">Refusées</option>
+        </select>
+        <button id="refresh" class="secondary">Actualiser</button>
+      </div>
+      <p id="list-feedback" class="feedback" role="status"></p>
+      <div id="applications"></div>
+    </section>
+  </main>
+<script>
+  const $ = selector => document.querySelector(selector);
+  let allApplications = [];
+  async function api(url, options = {}) {
+    const response = await fetch(url, {
+      ...options,
+      headers: {"Content-Type":"application/json", ...(options.headers || {})}
+    });
+    const data = response.status === 204 ? {} : await response.json();
+    if (!response.ok) throw new Error(data.error || "Une erreur est survenue.");
+    return data;
+  }
+  function showDashboard(connected) {
+    $("#login-section").hidden = connected;
+    $("#dashboard").hidden = !connected;
+    if (connected) loadApplications();
+  }
+  async function checkSession() {
+    try { const data = await api("/api/me"); showDashboard(data.isAdmin); }
+    catch { showDashboard(false); }
+  }
+  $("#login-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    $("#login-feedback").textContent = "Connexion…";
+    const password = new FormData(event.currentTarget).get("password");
+    try {
+      await api("/api/login", {method:"POST", body:JSON.stringify({password})});
+      event.currentTarget.reset();
+      $("#login-feedback").textContent = "";
+      showDashboard(true);
+    } catch (error) { $("#login-feedback").textContent = error.message; }
+  });
+  $("#logout").addEventListener("click", async () => {
+    try { await api("/api/logout", {method:"POST"}); showDashboard(false); }
+    catch (error) { $("#list-feedback").textContent = error.message; }
+  });
+  $("#refresh").addEventListener("click", loadApplications);
+  $("#search").addEventListener("input", renderApplications);
+  $("#filter").addEventListener("change", renderApplications);
+
+  async function loadApplications() {
+    $("#list-feedback").textContent = "Chargement…";
+    try {
+      allApplications = await api("/api/applications");
+      $("#total").textContent = allApplications.length;
+      $("#pending").textContent = allApplications.filter(x => x.status === "En attente").length;
+      $("#accepted").textContent = allApplications.filter(x => x.status === "Acceptée").length;
+      renderApplications();
+      $("#list-feedback").textContent = allApplications.length + " candidature(s) chargée(s).";
+    } catch (error) {
+      $("#list-feedback").textContent = error.message;
+      if (error.message.includes("administrateur")) showDashboard(false);
+    }
+  }
+  function addText(parent, tag, text, className) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    element.textContent = text;
+    parent.append(element);
+    return element;
+  }
+  function renderApplications() {
+    const container = $("#applications");
+    container.replaceChildren();
+    const query = $("#search").value.trim().toLocaleLowerCase("fr");
+    const status = $("#filter").value;
+    const filtered = allApplications.filter(item =>
+      item.pseudo.toLocaleLowerCase("fr").includes(query) &&
+      (status === "Toutes" || item.status === status)
+    );
+    if (!filtered.length) {
+      addText(container, "p", "Aucune candidature ne correspond à ta recherche.", "empty");
+      return;
+    }
+    for (const item of filtered) {
+      const card = document.createElement("article");
+      card.className = "application";
+      const head = document.createElement("div"); head.className = "toolbar";
+      addText(head, "h2", item.pseudo);
+      const statusClass = item.status === "Acceptée" ? "accepted" : item.status === "Refusée" ? "refused" : "pending";
+      addText(head, "span", item.status, "status " + statusClass);
+      card.append(head);
+      addText(card, "p", new Date(item.date).toLocaleString("fr-FR"), "muted");
+      const fields = [
+        ["Discord (facultatif)", item.discord || "Non renseigné"],
+        ["Motivation", item.motivation],
+        ["Expérience", item.experience || "Non renseignée"],
+        ["Disponibilités", item.availability]
+      ];
+      for (const [label, value] of fields) {
+        const p = document.createElement("p");
+        const strong = document.createElement("strong");
+        strong.textContent = label + " : ";
+        p.append(strong, document.createTextNode(value));
+        card.append(p);
+      }
+      const actions = document.createElement("div"); actions.className = "actions";
+      const accept = document.createElement("button"); accept.className = "accept"; accept.textContent = "Accepter";
+      accept.disabled = item.status === "Acceptée";
+      accept.addEventListener("click", () => updateStatus(item.id, "Acceptée"));
+      const refuse = document.createElement("button"); refuse.className = "refuse"; refuse.textContent = "Refuser";
+      refuse.disabled = item.status === "Refusée";
+      refuse.addEventListener("click", () => updateStatus(item.id, "Refusée"));
+      const remove = document.createElement("button"); remove.className = "delete"; remove.textContent = "Supprimer";
+      remove.addEventListener("click", () => deleteApplication(item.id));
+      actions.append(accept, refuse, remove);
+      card.append(actions);
+      container.append(card);
+    }
+  }
+  async function updateStatus(id, status) {
+    try {
+      await api("/api/applications/" + encodeURIComponent(id), {
+        method:"PATCH", body:JSON.stringify({status})
+      });
+      await loadApplications();
+    } catch (error) { $("#list-feedback").textContent = error.message; }
+  }
+  async function deleteApplication(id) {
+    if (!confirm("Supprimer définitivement cette candidature ?")) return;
+    try {
+      await api("/api/applications/" + encodeURIComponent(id), {method:"DELETE"});
+      await loadApplications();
+    } catch (error) { $("#list-feedback").textContent = error.message; }
+  }
+  checkSession();
+</script>
+</body>
+</html>

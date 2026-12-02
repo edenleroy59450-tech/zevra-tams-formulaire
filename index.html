@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Candidature modérateur</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="panel">
+    <p class="eyebrow">ÉQUIPE DU SERVEUR</p>
+    <h1>Candidature modérateur</h1>
+    <p class="intro">Tu souhaites rejoindre l'équipe de modération ? Remplis ce formulaire. Les champs marqués d'un * sont obligatoires.</p>
+    <form id="application-form">
+      <label>Pseudo *<input name="pseudo" maxlength="40" required placeholder="Ton pseudo"></label>
+      <label>Identifiant Discord (facultatif)<input name="discord" maxlength="60" placeholder="ex. pseudo"></label>
+      <label>Pourquoi veux-tu devenir modérateur ? *<textarea name="motivation" maxlength="1500" rows="5" required placeholder="Explique tes motivations…"></textarea></label>
+      <label>As-tu déjà de l'expérience en modération ?<textarea name="experience" maxlength="1000" rows="3" placeholder="Facultatif"></textarea></label>
+      <label>Quelles sont tes disponibilités ? *<input name="availability" maxlength="300" required placeholder="Ex. surtout le soir et le week-end"></label>
+      <button type="submit">Envoyer ma candidature</button>
+      <p id="feedback" class="feedback" role="status"></p>
+    </form>
+  </main>
+  <script>
+    const form = document.querySelector("#application-form");
+    const feedback = document.querySelector("#feedback");
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      feedback.textContent = "Envoi en cours…";
+      const data = Object.fromEntries(new FormData(form).entries());
+      try {
+        const response = await fetch("/api/applications", {
+          method: "POST", headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(data)
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Une erreur est survenue.");
+        form.reset();
+        feedback.textContent = result.message;
+      } catch (error) { feedback.textContent = error.message; }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+* { box-sizing: border-box; }
+:root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; background: #0b1020; color: #eef2ff; }
+body { margin: 0; min-height: 100vh; padding: 40px 16px; background: radial-gradient(circle at top, #1d2b50, #0b1020 55%); }
+.panel { width: min(100%, 620px); margin: 5vh auto; padding: 34px; background: #151d32; border: 1px solid #2a3857; border-radius: 20px; box-shadow: 0 20px 70px #0005; }
+.panel.wide { width: min(100%, 900px); }
+.eyebrow { color: #9daee0; font-size: .75rem; letter-spacing: .16em; font-weight: 800; }
+h1 { margin: 8px 0 12px; font-size: clamp(2rem, 6vw, 2.7rem); }
+h2 { margin: 0; font-size: 1.2rem; }
+.intro, .muted { color: #b6c1dc; line-height: 1.6; }
+form { display: grid; gap: 18px; margin-top: 26px; }
+label { display: grid; gap: 8px; font-weight: 650; }
+input, textarea, select { width: 100%; padding: 13px 14px; color: #f5f7ff; background: #0e1629; border: 1px solid #344463; border-radius: 10px; font: inherit; }
+textarea { resize: vertical; }
+input:focus, textarea:focus, select:focus { outline: 2px solid #829cff; border-color: transparent; }
+button { border: 0; border-radius: 10px; padding: 13px 18px; background: #718cff; color: #0a1020; font: inherit; font-weight: 800; cursor: pointer; }
+button:hover { filter: brightness(1.1); }
+button.secondary { background: #344463; color: #fff; }
+button.danger { background: #9b4254; color: white; }
+.feedback { min-height: 1.4em; color: #b9c9ff; }
+.toolbar, .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.application { margin-top: 18px; padding: 20px; background: #0e1629; border: 1px solid #344463; border-radius: 14px; overflow-wrap: anywhere; }
+.application p { line-height: 1.55; white-space: pre-wrap; }
+.status { padding: 6px 10px; border-radius: 999px; background: #29385b; color: #dce5ff; font-size: .85rem; }
+.actions { justify-content: flex-start; margin-top: 16px; }
+.actions select { width: auto; min-width: 150px; }
+.empty { padding: 25px; color: #b6c1dc; text-align: center; }
+[hidden] { display: none !important; }
+@media (max-width: 520px) { .panel { padding: 23px; } body { padding: 16px 10px; } }
